@@ -50,6 +50,20 @@ No hace falta build ni servidor. El audio se activa al pulsar la primera tecla.
 
 Los menús se manejan con flechas/WASD + `Enter`, con el ratón o con el mando.
 
+## Jugar en móvil
+
+- Se juega **en horizontal**; en vertical aparece el aviso «Gira el móvil» y la partida se pausa.
+- **Controles táctiles**: joystick a la izquierda (aparece donde apoyas el pulgar) y botones a la derecha:
+  *Coger/Dejar*, *Acción* (mantener), *Dash* y *Dev* (cambiar de dev); ⏸ arriba para pausar.
+- **Pantalla completa**: se activa al tocar para empezar (y con el botón ⛶ de los menús). En iPhone, Safari no
+  la permite en páginas: usa *Compartir → Añadir a pantalla de inicio* y abre el juego desde ese icono.
+- La primera vez en un móvil la dificultad por defecto es **Becario Feliz**. *2 jugadores* necesita dos mandos
+  o un teclado.
+- **Calidad gráfica** (Opciones → *Calidad*): `AUTO` mide los fotogramas y, si el móvil no llega, baja a
+  *Media* (resolución 1×, menos partículas y efectos de fondo) o *Baja* (resolución interna 0,75×, iluminación
+  simplificada). Durante la partida nunca vuelve a subir sola; elegir `AUTO` otra vez reinicia la medida. En PC, *Alta* es idéntica
+  a la de siempre. Para pruebas: `index.html?quality=low|medium|high` y `?touch=1` (fuerza la interfaz táctil).
+
 ## Cómo se juega
 
 Cada pedido pide uno o varios módulos de color: **Front** 🔵, **Back** 🟢 y **Data** 🟠.
@@ -107,6 +121,9 @@ js/core/                lógica del juego
   game.js               partida: estaciones, pipeline, pedidos y peligros
   hud.js · menus.js     interfaz de partida y pantallas
   input.js              teclado, mandos y ratón
+  touch.js              controles táctiles (joystick y botones en pantalla)
+  quality.js            calidad gráfica automática (alta / media / baja)
+  mobile.js             aviso de girar el móvil y pantalla completa
   devpanel.js           panel de ajustes (F9)
   main.js               bucle principal (paso fijo 60 Hz) y ganchos de depuración
   fallbacks.js          sustitutos mínimos si falta el arte o el audio

@@ -10,16 +10,22 @@
    * (no se copia), así los cambios del panel de ajustes (F9) se notan al instante. */
   var TU = OW.TUNING, PL = TU.pipeline;
 
+  /* Modo táctil (js/core/touch.js) con "ayuda a apuntar" activada en tuning.touch.aimAssist. */
+  function touchAim() { return !!(OW.Touch && OW.Touch.on && TU.touch && TU.touch.aimAssist); }
+
   function item(kind, lane) { return { kind: kind, lane: lane || null, contents: [], prog: 0 }; }
   OW.makeItem = item;
 
   var TUTORIAL = [
-    { ev: 'spec', text: 'Coge una SPEC de una impresora: mírala y pulsa E  (P2: tecla .)' },
-    { ev: 'code', text: 'Déjala en un ESCRITORIO (E) y MANTÉN F para programarla  (P2: tecla ,)' },
+    { ev: 'spec', text: 'Coge una SPEC de una impresora: mírala y pulsa E  (P2: tecla .)',
+      touch: 'Coge una SPEC de una impresora: mírala y toca COGER' },
+    { ev: 'code', text: 'Déjala en un ESCRITORIO (E) y MANTÉN F para programarla  (P2: tecla ,)',
+      touch: 'Déjala en un ESCRITORIO (DEJAR) y MANTÉN ACCIÓN para programarla' },
     { ev: 'build', text: 'Lleva el CÓDIGO al SERVIDOR de build. Compila solo... ¡recógelo antes de que arda!' },
-    { ev: 'tested', text: 'Pon el BUILD en el BANCO DE TESTS y MANTÉN F' },
+    { ev: 'tested', text: 'Pon el BUILD en el BANCO DE TESTS y MANTÉN F', touch: 'Pon el BUILD en el BANCO DE TESTS y MANTÉN ACCIÓN' },
     { ev: 'deliver', text: 'Coge un PR (carpeta morada), mete el módulo testeado y llévalo a DEPLOY' },
-    { ev: null, dur: 8, text: '¡Desplegado! Los PR vuelven a REVISIÓN: mantén F allí para reutilizarlos' }
+    { ev: null, dur: 8, text: '¡Desplegado! Los PR vuelven a REVISIÓN: mantén F allí para reutilizarlos',
+      touch: '¡Desplegado! Los PR vuelven a REVISIÓN: mantén ACCIÓN allí para reutilizarlos' }
   ];
 
   function Game(levelIndex, numPlayers) {
@@ -111,7 +117,8 @@
   Game.prototype.tutorialText = function () {
     var tu = this.tutorial;
     if (!tu || tu.step >= TUTORIAL.length) return null;
-    return TUTORIAL[tu.step].text;
+    var st = TUTORIAL[tu.step];
+    return (OW.Touch && OW.Touch.on && st.touch) || st.text;
   };
 
   /* ---------------- Pedidos ---------------- */
@@ -208,14 +215,16 @@
     var st = this.stationAt(Math.floor((fx - C.OX) / T), Math.floor((fy - C.OY) / T));
     if (st && !DECOR[st.type]) return st;
     var best = null, bestD = 1e9;
+    // en táctil el pulgar es menos preciso: cono más ancho y algo más de alcance, priorizando la más cercana
+    var aim = touchAim(), maxD = aim ? T * 1.45 : T * 1.25, minDot = aim ? 0.05 : 0.35, k = aim ? 2.2 : 1.6;
     for (var i = 0; i < this.stations.length; i++) {
       var s = this.stations[i];
       if (DECOR[s.type]) continue;
       var sx = s.x + T / 2, sy = s.y + T / 2, dx = sx - p.x, dy = sy - p.y, d = Math.sqrt(dx * dx + dy * dy);
-      if (d > T * 1.25 || d < 1) continue;
+      if (d > maxD || d < 1) continue;
       var dot = (dx * p.dir.x + dy * p.dir.y) / d;
-      if (dot < 0.35) continue;
-      var score = d * (1.6 - dot);
+      if (dot < minDot) continue;
+      var score = d * (k - dot);
       if (score < bestD) { bestD = score; best = s; }
     }
     return best;
@@ -730,8 +739,34 @@
     A.drawItem(ctx, st.item, cx + ox, cy + oy + bob, 1, t);
   };
 
+  /* Ayuda a apuntar (solo táctil): esquinas de mira gruesas y brillantes + flecha sobre la estación objetivo. */
+  function drawTouchTarget(ctx, st, t) {
+    var p = 0.5 + 0.5 * Math.sin(t * 7), g = 2 + 2 * p;
+    var x0 = st.x - g, y0 = st.y - 24 - g, x1 = st.x + T + g, y1 = st.y + T + g, L = 16;
+    ctx.save();
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(x0, y0 + L); ctx.lineTo(x0, y0); ctx.lineTo(x0 + L, y0);
+    ctx.moveTo(x1 - L, y0); ctx.lineTo(x1, y0); ctx.lineTo(x1, y0 + L);
+    ctx.moveTo(x1, y1 - L); ctx.lineTo(x1, y1); ctx.lineTo(x1 - L, y1);
+    ctx.moveTo(x0 + L, y1); ctx.lineTo(x0, y1); ctx.lineTo(x0, y1 - L);
+    ctx.strokeStyle = 'rgba(43,27,74,0.85)'; ctx.lineWidth = 9; ctx.stroke();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 5; ctx.stroke();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.strokeStyle = 'rgba(255,214,90,' + (0.3 + 0.35 * p) + ')'; ctx.lineWidth = 12; ctx.stroke();
+    ctx.restore();
+  }
+  function drawTouchArrow(ctx, st, t) {
+    var cx = st.x + T / 2, y = st.y - 34 - 5 * Math.abs(Math.sin(t * 5));
+    ctx.save();
+    ctx.beginPath(); ctx.moveTo(cx - 11, y - 10); ctx.lineTo(cx + 11, y - 10); ctx.lineTo(cx, y + 3); ctx.closePath();
+    ctx.lineJoin = 'round'; ctx.strokeStyle = '#2b1b4a'; ctx.lineWidth = 5; ctx.stroke();
+    ctx.fillStyle = '#ffd23f'; ctx.fill();
+    ctx.restore();
+  }
+
   Game.prototype.drawWorld = function (ctx, t) {
-    var A = OW.Art, i, r, c;
+    var A = OW.Art, i, r, c, aimOn = touchAim();
     var ox = 0, oy = 0;
     if (this.shake > 0) { ox = (Math.random() * 2 - 1) * this.shake; oy = (Math.random() * 2 - 1) * this.shake; }
     this.shakeOff = { x: ox, y: oy };
@@ -777,6 +812,7 @@
         var st = this.grid[r][c];
         if (!st) continue;
         A.drawStation(ctx, this.stationView(st), st.x, st.y, T, t);
+        if (st.highlight && aimOn) drawTouchTarget(ctx, st, t);
         this.drawStationItems(ctx, st, t);
       }
       for (c = 0; c < C.COLS; c++) {
@@ -786,6 +822,7 @@
       rows[r].sort(function (a, b) { return a.y - b.y; });
       for (i = 0; i < rows[r].length; i++) rows[r][i].fn();
     }
+    if (aimOn) for (i = 0; i < this.stations.length; i++) if (this.stations[i].highlight) drawTouchArrow(ctx, this.stations[i], t);
     for (i = 0; i < this.rockets.length; i++) A.drawRocket(ctx, this.rockets[i].x, this.rockets[i].y, t, this.rockets[i].t / 1.6);
     OW.FX.draw(ctx);
     ctx.restore();

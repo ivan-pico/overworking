@@ -371,9 +371,11 @@ window.OW = window.OW || {};
     ctx.save(); ctx.translate(cx, cy); ctx.scale(k, k);
     var x = -L.total / 2, tilt = -0.04;
     ctx.rotate(tilt);
-    // halo
-    A.glow(ctx, 0, -sz * 0.3, sz * 3.2, '#ff7b3a', 0.18 + 0.05 * Math.sin(t * 2));
-    A.glow(ctx, sz * 1.2, -sz * 0.3, sz * 2.4, '#4d7bff', 0.16);
+    // halo (calidad BAJA: sin halo, son dos rellenos aditivos enormes)
+    if (decorLevel() > 0) {
+      A.glow(ctx, 0, -sz * 0.3, sz * 3.2, '#ff7b3a', 0.18 + 0.05 * Math.sin(t * 2));
+      A.glow(ctx, sz * 1.2, -sz * 0.3, sz * 2.4, '#4d7bff', 0.16);
+    }
     // placa tipo tecla detrás
     ctx.save();
     var pw = L.total + sz * 0.9, ph = sz * 1.2;
@@ -499,10 +501,15 @@ window.OW = window.OW || {};
     return { cols: cols, strips: strips, floats: floats, base: base, vig: vig };
   }
 
+  /* Nivel de animación decorativa según la calidad (js/core/quality.js): 2 ALTA, 1 MEDIA, 0 BAJA. */
+  function decorLevel() { var Q = OW.Quality; return Q && typeof Q.decor === 'number' ? Q.decor : 2; }
+
   A.drawMenuBackground = function (ctx, t) {
     t = A.num(t, 0);
     if (!menu) menu = buildMenu();
-    var M = menu;
+    var M = menu, dl = decorLevel();
+    // MEDIA: la mitad de columnas de código y ventanas sin giro; BAJA: además sin halos y un tercio de columnas
+    var colStep = dl >= 2 ? 1 : dl === 1 ? 2 : 3;
     ctx.save();
     ctx.drawImage(M.base, 0, 0);
     // líneas horizontales de la rejilla que avanzan
@@ -513,10 +520,12 @@ window.OW = window.OW || {};
     }
     ctx.globalAlpha = 1;
     // glows de ambiente
-    A.glow(ctx, 640 + Math.sin(t * 0.3) * 300, 200 + Math.cos(t * 0.4) * 60, 420, '#ff4f6d', 0.12);
-    A.glow(ctx, 640 - Math.sin(t * 0.25) * 340, 380, 460, '#4d7bff', 0.12);
+    if (dl > 0) {
+      A.glow(ctx, 640 + Math.sin(t * 0.3) * 300, 200 + Math.cos(t * 0.4) * 60, 420, '#ff4f6d', 0.12);
+      A.glow(ctx, 640 - Math.sin(t * 0.25) * 340, 380, 460, '#4d7bff', 0.12);
+    }
     // lluvia de código
-    for (var c = 0; c < M.cols.length; c++) {
+    for (var c = 0; c < M.cols.length; c += colStep) {
       var col = M.cols[c], strip = M.strips[col.s], y = (col.off + t * col.sp) % 760;
       ctx.globalAlpha = col.a;
       ctx.drawImage(strip, col.x, y - 760); ctx.drawImage(strip, col.x, y);
@@ -527,10 +536,16 @@ window.OW = window.OW || {};
       var F = M.floats[f], span = 720 + 260;
       var fy = ((F.y - t * F.sp * F.z) % span + span) % span - 180;
       var fx = F.x + Math.sin(t * 0.5 + F.ph) * 20;
+      if (dl < 2) { // sin save/rotate por ventana: un drawImage escalado
+        ctx.globalAlpha = F.a;
+        ctx.drawImage(F.c, fx - F.c.width * F.z / 2, fy - F.c.height * F.z / 2, F.c.width * F.z, F.c.height * F.z);
+        continue;
+      }
       ctx.save(); ctx.globalAlpha = F.a; ctx.translate(fx, fy); ctx.rotate(F.rot + Math.sin(t * F.rs + F.ph) * 0.06); ctx.scale(F.z, F.z);
       ctx.drawImage(F.c, -F.c.width / 2, -F.c.height / 2);
       ctx.restore();
     }
+    ctx.globalAlpha = 1;
     ctx.drawImage(M.vig, 0, 0);
     ctx.restore();
   };

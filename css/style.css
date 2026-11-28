@@ -44,6 +44,15 @@ body {
   justify-content: center;
   overflow: hidden;
   background: radial-gradient(ellipse at center, #1a1033 0%, #07050f 75%);
+  /* móvil: el lienzo no se mete bajo el notch (main.js descuenta este relleno); en PC vale 0 */
+  box-sizing: border-box;
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+  /* sin zoom por doble toque ni menú de selección sobre el juego; el pellizco y el scroll siguen funcionando */
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
 }
 #game {
   display: block;
@@ -271,4 +280,96 @@ tbody th { font-weight: normal; color: var(--muted); }
 @media (max-width: 480px) {
   .howto { grid-template-columns: 1fr; gap: 18px; }
   .recipes-more { grid-template-columns: 1fr; }
+}
+
+/* ---------- Móvil (js/core/mobile.js): girar, pantalla completa, aviso de iPhone ---------- */
+#ow-rotate {
+  display: none;
+  position: absolute;
+  inset: 0;
+  z-index: 950; /* por encima del lienzo y de los controles táctiles (900) */
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 24px;
+  text-align: center;
+  color: var(--text);
+  background: radial-gradient(ellipse at 50% 40%, #2a1660 0%, #120a2e 55%, #07050f 100%);
+}
+/* en vertical: siempre en táctil, y en cualquier pantalla estrecha */
+@media (orientation: portrait) {
+  html.ow-touch #ow-rotate { display: flex; }
+}
+@media (orientation: portrait) and (max-width: 560px) {
+  #ow-rotate { display: flex; }
+}
+.owm-rot-icon { position: relative; width: 132px; height: 132px; }
+.owm-rot-icon svg {
+  width: 100%; height: 100%;
+  filter: drop-shadow(0 0 18px rgba(255, 210, 63, 0.35));
+  animation: owm-rotate 2.4s cubic-bezier(.6, 0, .3, 1) infinite;
+}
+.owm-rot-arrow {
+  position: absolute; right: -10px; top: -6px;
+  font-size: 38px; font-weight: bold; color: #7cff9b;
+  text-shadow: 0 0 12px rgba(124, 255, 155, 0.6);
+}
+@keyframes owm-rotate {
+  0%, 20% { transform: rotate(0deg); }
+  55%, 85% { transform: rotate(-90deg); }
+  100% { transform: rotate(0deg); }
+}
+.owm-rot-title {
+  margin: 6px 0 0;
+  font-size: 30px; font-weight: bold; letter-spacing: 0.04em; color: var(--accent);
+  text-shadow: 0 3px 0 #2b1b4a, 0 0 18px rgba(255, 210, 63, 0.35);
+}
+.owm-rot-sub { margin: 0 0 8px; font-size: 17px; color: var(--muted); }
+.owm-rot-fs, .owm-ios-ok {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 10px 20px;
+  border: 2px solid #fff2d8; border-radius: 999px;
+  background: linear-gradient(180deg, #ffb36b, #ff6b5a 50%, #e0306a);
+  color: #fff; font: bold 17px var(--font);
+  box-shadow: 0 4px 0 #8a1a3a, 0 8px 18px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+}
+.owm-rot-fs[hidden] { display: none; }
+.owm-rot-fs svg { width: 20px; height: 20px; }
+.owm-rot-read { margin-top: 6px; color: var(--link); font-size: 15px; }
+.owm-fs {
+  position: fixed;
+  z-index: 940;
+  display: grid; place-items: center;
+  padding: 0;
+  border: 2px solid rgba(255, 255, 255, 0.75);
+  border-radius: 12px;
+  background: rgba(30, 18, 62, 0.72);
+  color: #fff;
+  box-shadow: 0 0 14px rgba(178, 132, 255, 0.5);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.owm-fs[hidden] { display: none; }
+.owm-fs svg { width: 60%; height: 60%; }
+.owm-fs:active { transform: scale(0.92); background: rgba(132, 86, 255, 0.7); }
+.owm-ios {
+  position: absolute;
+  z-index: 960;
+  left: 50%; top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(440px, calc(100% - 32px));
+  box-sizing: border-box;
+  padding: 16px 18px;
+  border: 2px solid #7b52e0; border-radius: 16px;
+  background: rgba(18, 12, 38, 0.97);
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.7);
+  font-size: 16px; line-height: 1.45; text-align: center;
+}
+.owm-ios[hidden] { display: none; }
+.owm-ios p { margin: 0 0 10px; }
+.owm-share { display: inline-block; padding: 0 6px; border: 1px solid var(--line); border-radius: 6px; background: #1d1538; }
+@media (prefers-reduced-motion: reduce) {
+  .owm-rot-icon svg { animation: none; transform: rotate(-90deg); }
 }

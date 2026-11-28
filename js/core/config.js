@@ -12,6 +12,16 @@
     MONO: '"Consolas", "DejaVu Sans Mono", monospace'
   };
 
+  /* Dispositivo táctil (móvil/tableta): puntero principal "grueso". ?touch=1 lo fuerza (pruebas).
+   * js/core/mobile.js lo pone a true también si llega un toque real. Lo usan menús, HUD y calidad. */
+  OW.isTouch = (function () {
+    try { if (/[?&]touch=1\b/.test(location.search)) return true; } catch (e) { /* nada */ }
+    try { return !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches); } catch (e) { return false; }
+  })();
+  /* Escala de legibilidad de la interfaz (≥1). La calcula main.js con el tamaño real del lienzo en CSS px:
+   * 1 en PC; hasta ~1.6 cuando el lienzo 1280×720 se ve muy pequeño (móvil en horizontal). */
+  OW.uiScale = 1;
+
   var U = (OW.U = {
     clamp: function (v, a, b) { return v < a ? a : v > b ? b : v; },
     lerp: function (a, b, t) { return a + (b - a) * t; },
@@ -157,7 +167,8 @@
   });
   void Tuning;
 
-  /* Niveles de dificultad (valores en js/core/tuning.js). Por defecto "Junior Optimista" (índice 1). */
+  /* Niveles de dificultad (valores en js/core/tuning.js). Por defecto "Junior Optimista" (índice 1);
+   * en táctil, si no hay ninguna guardada, "Becario Feliz" (índice 0): ver OW.Save.load. */
   OW.DIFFICULTIES = OW.TUNING.difficulties;
   OW.difficulty = function () {
     var i = OW.Save && OW.Save.data.difficulty;
@@ -183,6 +194,7 @@
   OW.Save = {
     data: { stars: [0, 0, 0, 0, 0], best: [0, 0, 0, 0, 0], music: 0.7, sfx: 0.8, difficulty: 1 },
     load: function () {
+      var hasDiff = false;
       try {
         var raw = window.localStorage.getItem(KEY);
         if (raw) {
@@ -191,10 +203,12 @@
             for (var i = 0; i < 5; i++) { this.data.stars[i] = d.stars[i] | 0; this.data.best[i] = (d.best && d.best[i]) | 0; }
             if (typeof d.music === 'number') this.data.music = U.clamp(d.music, 0, 1);
             if (typeof d.sfx === 'number') this.data.sfx = U.clamp(d.sfx, 0, 1);
-            if (typeof d.difficulty === 'number') this.data.difficulty = U.clamp(d.difficulty | 0, 0, OW.DIFFICULTIES.length - 1);
+            if (typeof d.difficulty === 'number') { this.data.difficulty = U.clamp(d.difficulty | 0, 0, OW.DIFFICULTIES.length - 1); hasDiff = true; }
           }
         }
       } catch (e) { /* localStorage no disponible */ }
+      // primera vez en móvil/tableta: la dificultad más suave
+      if (!hasDiff && OW.isTouch) this.data.difficulty = 0;
       this.applyVolume();
     },
     save: function () { try { window.localStorage.setItem(KEY, JSON.stringify(this.data)); } catch (e) { /* nada */ } },
