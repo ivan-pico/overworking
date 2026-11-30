@@ -77,7 +77,7 @@
   var ARC = { pick: [0.72, 0.72, 1], act: [1.82, 0.86, 0.86], dash: [1.26, 1.62, 0.78], sw: [0.47, 1.72, 0.58] };
   function layout() {
     var W = window.innerWidth, H = window.innerHeight, c = cfg();
-    var s = Math.max(1, Math.min(1.5, Math.min(W, H) / 390));
+    var m = Math.min(W, H), s = m >= 700 ? 1.15 : Math.max(1, Math.min(1.5, m / 390)); // tablets: más compactos
     var b = (c.buttonSize || 84) * s, r = (c.stickRadius || 62) * s;
     geo.s = s; geo.b = b; geo.r = r;
     root.style.setProperty('--owt-op', String(c.opacity == null ? 0.7 : c.opacity));
@@ -137,7 +137,7 @@
   }
   function stickStart(t) {
     var r = geo.r, H = window.innerHeight;
-    stick.id = t.identifier;
+    stick.id = t.identifier; lastTouchEv = Date.now();
     stick.bx = Math.max(r + 6 + safe('left'), Math.min(window.innerWidth * 0.5, t.clientX));
     stick.by = Math.max(r + 6, Math.min(H - r - 6 - safe('bottom'), t.clientY));
     stickEl.classList.remove('owt-ghost'); stickEl.classList.add('on');
@@ -223,6 +223,14 @@
   root.addEventListener('touchcancel', onEnd, { passive: false });
   root.addEventListener('contextmenu', function (e) { e.preventDefault(); });
   window.addEventListener('blur', releaseAll);
+  window.addEventListener('pagehide', releaseAll);
+  /* Vigilancia: cualquier evento táctil (también fuera del mando) revalida los toques vivos, y si el joystick
+   * lleva ~1,5 s sin ningún evento táctil se suelta (un dedo real casi nunca está perfectamente quieto). */
+  var lastTouchEv = 0, STICK_IDLE_MS = 1500;
+  function anyTouch(e) { lastTouchEv = Date.now(); if (Touch.visible) prune(e); }
+  ['touchstart', 'touchmove', 'touchend', 'touchcancel'].forEach(function (n) {
+    window.addEventListener(n, anyTouch, { capture: true, passive: true });
+  });
   document.addEventListener('visibilitychange', function () { if (document.hidden) releaseAll(); });
 
   /* ---------- Estado del juego → botones (etiqueta contextual, anillos) ---------- */
@@ -293,6 +301,7 @@
       if (!vis) releaseAll();
       else { lastW = 0; }
     }
+    if (vis && stick.id !== null && Date.now() - lastTouchEv > STICK_IDLE_MS) stickEnd();
     if (vis) {
       var c = cfg(), tune = c.buttonSize + '|' + c.stickRadius + '|' + c.opacity + '|' + hudMetrics().scale;
       if (window.innerWidth !== lastW || window.innerHeight !== lastH || tune !== lastTune) {

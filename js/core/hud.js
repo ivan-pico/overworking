@@ -4,6 +4,7 @@
   var OW = window.OW, C = OW.C, U = OW.U;
   var CARD_W = 168, CARD_H = 104, CARD_GAP = 8;
   var RIGHT_W = 370; // ancho del bloque reloj + puntos + energía (x 902..1272)
+  var HUD_MAX_FULL = 1.12; // con 5 pedidos las tarjetas no deben invadir monitores/impresoras
   var HUD_MAX = 1.3; // más grande taparía la primera fila del mapa
 
   /* Escala del HUD superior en pantallas pequeñas (OW.uiScale, calculado en main.js con el tamaño real del
@@ -14,7 +15,7 @@
     if (k <= 1) return 1;
     var n = Math.max(1, (g.level && g.level.maxOrders) || 1, g.orders.length);
     var fit = (1250 - CARD_GAP * n) / (CARD_W * n + RIGHT_W);
-    return Math.max(1, Math.min(k, HUD_MAX, fit));
+    return Math.max(1, Math.min(k, n >= 5 ? HUD_MAX_FULL : HUD_MAX, fit));
   }
   function touchUI() { return OW.Touch ? !!OW.Touch.on : !!OW.isTouch; }
 
