@@ -564,6 +564,8 @@ window.OW = window.OW || {};
   A.drawBackground = function (ctx, theme, t) {
     t = A.num(t, 0);
     var info = getBg(theme), th = A.theme(theme);
+    // calidad BAJA (js/core/quality.js): sin nubes, barrido de luz del datacenter ni cono de la baliza
+    var lowDecor = !!(OW.Quality && OW.Quality.decor === 0);
     ctx.drawImage(info.canvas, 0, 0);
     if (theme === 'garage') {
       // bombilla colgante
@@ -581,7 +583,7 @@ window.OW = window.OW || {};
       ctx.restore();
     } else if (theme === 'openspace') {
       var cl = getCloud();
-      [[90, 10, 350, 92], [480, 10, 350, 92], [870, 10, 330, 92]].forEach(function (w, i) {
+      if (!lowDecor) [[90, 10, 350, 92], [480, 10, 350, 92], [870, 10, 330, 92]].forEach(function (w, i) {
         ctx.save(); ctx.beginPath(); ctx.rect(w[0], w[1], w[2], 38); ctx.clip();
         for (var k = 0; k < 3; k++) {
           var span = 1280 + 240, x = ((t * (8 + k * 3) + k * 520 + i * 130) % span) - 160;
@@ -624,12 +626,14 @@ window.OW = window.OW || {};
         ctx.fillStyle = on2 ? L[2] : '#23304a';
         ctx.fillRect(L[0], L[1], 3, 2.5);
       }
+      if (!lowDecor) {
       ctx.save(); ctx.globalCompositeOperation = 'lighter';
       var sweep = (t * 120) % 1600 - 160;
       var sg = ctx.createLinearGradient(sweep - 80, 0, sweep + 80, 0);
       sg.addColorStop(0, 'rgba(56,225,255,0)'); sg.addColorStop(0.5, 'rgba(56,225,255,0.10)'); sg.addColorStop(1, 'rgba(56,225,255,0)');
       ctx.fillStyle = sg; ctx.fillRect(sweep - 80, 0, 160, 120);
       ctx.restore();
+      }
     } else if (theme === 'deploy') {
       ctx.save(); A.rr(ctx, 330, 8, 620, 100, 2); ctx.clip();
       if (!info.sky) {
@@ -686,7 +690,7 @@ window.OW = window.OW || {};
       ctx.globalCompositeOperation = 'lighter';
       ctx.fillStyle = 'rgba(255,60,40,0.18)';
       var sx = Math.cos(ang);
-      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(sx * 160 - 30, 110); ctx.lineTo(sx * 160 + 30, 110); ctx.fill();
+      if (!lowDecor) { ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(sx * 160 - 30, 110); ctx.lineTo(sx * 160 + 30, 110); ctx.fill(); }
       ctx.restore();
       ctx.fillStyle = '#ff3b2e'; A.rr(ctx, 280, 4, 16, 12, 5); ctx.fill();
       A.glow(ctx, 288, 10, 20, '#ff3b2e', 0.4 + 0.4 * Math.abs(sx));
@@ -847,7 +851,7 @@ window.OW = window.OW || {};
   };
 
   /* ========================================================= ILUMINACIÓN */
-  var lightCanvas = null, lightG = null, LSCALE = 0.25;
+  var lightCanvas = null, lightG = null, LSCALE_HI = 0.25;
   var whiteHole = null;
   function getHole() {
     if (whiteHole) return whiteHole;
@@ -862,7 +866,9 @@ window.OW = window.OW || {};
     darkness = A.clamp(A.num(darkness, 0), 0, 1);
     if (darkness <= 0.001) return;
     lights = lights || [];
-    if (!lightCanvas) { lightCanvas = A.canvas(A.W * LSCALE, A.H * LSCALE); lightG = lightCanvas.getContext('2d'); }
+    // calidad (js/core/quality.js): ALTA 1/4 de resolución + halos de color; MEDIA 1/8; BAJA 1/8 sin halos
+    var Q = OW.Quality, LSCALE = (Q && Q.lightScale) || LSCALE_HI, glowOn = !Q || Q.lightGlow !== false;
+    if (!lightCanvas || lightCanvas.width !== A.W * LSCALE) { lightCanvas = A.canvas(A.W * LSCALE, A.H * LSCALE); lightG = lightCanvas.getContext('2d'); }
     var g = lightG, hole = getHole();
     g.globalCompositeOperation = 'source-over';
     g.clearRect(0, 0, lightCanvas.width, lightCanvas.height);
@@ -879,7 +885,7 @@ window.OW = window.OW || {};
     ctx.save();
     ctx.drawImage(lightCanvas, 0, 0, A.W, A.H);
     ctx.globalCompositeOperation = 'lighter';
-    for (var j = 0; j < lights.length; j++) {
+    for (var j = 0; glowOn && j < lights.length; j++) {
       var M = lights[j]; if (!M || !M.color) continue;
       var rr = A.num(M.r, 80);
       ctx.globalAlpha = 0.32 * darkness * A.clamp(A.num(M.intensity, 1), 0, 1);

@@ -100,6 +100,16 @@
       darkness: 0.9     // Oscuridad [0–1]. Oscuridad durante el apagón (1 = negro total).
     },
 
+    /* Controles táctiles (móvil) */
+    touch: {
+      buttonSize: 84,   // Tamaño de botones [px CSS]. Diámetro del botón grande (Coger/Dejar) en una pantalla de 390 px de alto; los demás son proporcionales y todo escala con la pantalla.
+      stickRadius: 62,  // Radio del joystick [px CSS]. Recorrido del pulgar desde el centro hasta velocidad máxima (también escala con la pantalla).
+      deadZone: 0.16,   // Zona muerta [0–1]. Fracción del radio del joystick que no mueve al dev (evita derivas).
+      opacity: 0.7,     // Opacidad [0–1]. Opacidad general del mando dibujado en pantalla.
+      vibrate: true,    // Vibración. Vibra al coger/dejar, entregar, fuego, reunión con el manager o pedido caducado (si el móvil lo permite).
+      aimAssist: true   // Ayuda a apuntar. En modo táctil la estación objetivo se elige con un cono más amplio y se resalta más.
+    },
+
     /* Dificultades, en el orden del menú de opciones (por defecto se usa la 1, "Junior Optimista").
      * Los multiplicadores a 1 equivalen al equilibrio base de tuning.js. */
     difficulties: [

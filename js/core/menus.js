@@ -4,6 +4,20 @@
   var OW = window.OW, C = OW.C, U = OW.U;
   var S = (OW.Screens = {});
 
+  /* ---------- Móvil / táctil ---------- */
+  // ¿Interfaz táctil? (OW.Touch lo mantiene js/core/touch.js; OW.isTouch, config.js)
+  function touchUI() { return OW.Touch ? !!OW.Touch.on : !!OW.isTouch; }
+  OW.touchUI = touchUI;
+  // Escala de legibilidad para textos de menú en pantallas pequeñas (1 en PC)
+  function ui(max) { return Math.min(OW.uiScale || 1, max || 1.5); }
+  // Clic/toque válido: se ignoran los que llegan justo al entrar en una pantalla (el mismo toque que la abrió)
+  function clickReady() { var A = OW.App; return !A || A.t - (A.screenAt || 0) > 0.2; }
+  // 2 JUGADORES en un móvil solo tiene sentido con dos mandos o con teclado
+  function twoPlayersOK() {
+    return !touchUI() || !!OW.keyboardSeen || (OW.Input.padCount && OW.Input.padCount() >= 2);
+  }
+  OW.twoPlayersOK = twoPlayersOK;
+
   /* ---------- Lista de botones reutilizable (teclado + mando + ratón) ---------- */
   function ButtonList(items, x, y, w, h, gap) {
     this.items = items; this.focus = 0;
@@ -19,10 +33,11 @@
       if (I.mouse.x >= r.x && I.mouse.x <= r.x + r.w && I.mouse.y >= r.y && I.mouse.y <= r.y + r.h) hit = i;
     }
     if (I.mouse.moved && hit >= 0 && hit !== this.focus) { this.focus = hit; OW.sfx('ui_move'); }
-    if (m.confirm || (I.mouse.clicked && hit >= 0)) {
-      if (hit >= 0 && I.mouse.clicked) this.focus = hit;
+    var click = I.mouse.clicked && hit >= 0 && clickReady();
+    if (m.confirm || click) {
+      if (click) this.focus = hit;
       var it = this.items[this.focus];
-      if (it.disabled) { OW.sfx('wrong'); return; }
+      if (isDisabled(it)) { OW.sfx('wrong'); if (it.onDisabled) it.onDisabled(); return; }
       OW.sfx('ui_select');
       it.action();
     }
@@ -31,15 +46,18 @@
     for (var i = 0; i < this.items.length; i++) {
       var r = this.rects[i], it = this.items[i];
       ctx.save();
-      if (it.disabled) ctx.globalAlpha = 0.45;
+      if (isDisabled(it)) ctx.globalAlpha = 0.45;
       OW.Art.drawButton(ctx, r.x, r.y, r.w, r.h, typeof it.label === 'function' ? it.label() : it.label, i === this.focus, t);
       ctx.restore();
     }
   };
+  function isDisabled(it) { return typeof it.disabled === 'function' ? it.disabled() : !!it.disabled; }
   OW.ButtonList = ButtonList;
 
-  function footer(ctx, txt) {
-    U.text(ctx, txt, 640, 700, { size: 15, color: 'rgba(255,255,255,0.75)' });
+  /* Pie de pantalla: txt con teclado/mando; touchTxt (opcional) en táctil, más grande en pantallas pequeñas. */
+  function footer(ctx, txt, touchTxt, maxK) {
+    var t = touchUI() && touchTxt ? touchTxt : txt, k = ui(maxK || 1.5);
+    U.text(ctx, t, 640, 712 - 12 * k, { size: 15 * k, color: 'rgba(255,255,255,' + (k > 1 ? 0.88 : 0.75) + ')', stroke: k > 1 ? 'rgba(10,5,25,0.7)' : null, strokeWidth: 4 });
   }
 
   /* ---------- Título ---------- */
@@ -57,8 +75,13 @@
     draw: function (ctx, t) {
       OW.Art.drawMenuBackground(ctx, t);
       OW.Art.drawLogo(ctx, 640, 270, 1.1, t);
-      U.text(ctx, 'Un co-op frenético de programadores al borde del burnout', 640, 380, { size: 22, color: '#fff', stroke: 'rgba(0,0,0,0.5)', strokeWidth: 5 });
-      if (Math.sin(t * 4) > -0.3) U.text(ctx, 'Pulsa cualquier tecla', 640, 520, { size: 30, color: '#ffd23f', stroke: '#2b1b4a', strokeWidth: 7 });
+      var k = ui(1.4), tch = touchUI();
+      U.text(ctx, 'Un co-op frenético de programadores al borde del burnout', 640, 380, { size: 22 * k, color: '#fff', stroke: 'rgba(0,0,0,0.5)', strokeWidth: 5 });
+      if (Math.sin(t * 4) > -0.3) U.text(ctx, tch ? 'Toca para empezar' : 'Pulsa cualquier tecla', 640, 520, { size: 30 * k, color: '#ffd23f', stroke: '#2b1b4a', strokeWidth: 7 });
+      if (tch && OW.Mobile) {
+        var hint = OW.Mobile.titleHint();
+        if (hint) U.text(ctx, hint, 640, 520 + 34 * k, { size: 17 * k, color: '#9fe8ff', stroke: '#2b1b4a', strokeWidth: 5 });
+      }
       U.text(ctx, 'v1.0 · hecho con café y deadlines', 640, 682, { size: 15, color: 'rgba(255,255,255,0.75)' });
       U.text(ctx, 'Gohan Project  ·  gohan.cat  ·  Ivan Picó', 640, 706, { size: 14, color: 'rgba(255,210,63,0.85)' });
     }
@@ -71,14 +94,16 @@
       var go = function (n) { return function () { OW.App.players = n; OW.App.go('levels'); }; };
       this.list = new ButtonList([
         { label: '1 JUGADOR', action: go(1) },
-        { label: '2 JUGADORES', action: go(2) },
+        { label: '2 JUGADORES', action: go(2), disabled: function () { return !twoPlayersOK(); },
+          onDisabled: function () { S.menu.msg = 'Para 2 jugadores conecta dos mandos o un teclado'; S.menu.msgT = 2.5; } },
         { label: 'OPCIONES', action: function () { OW.App.go('options'); } },
         { label: 'CONTROLES', action: function () { OW.App.go('controls'); } },
         { label: 'CRÉDITOS', action: function () { OW.App.go('credits'); } }
       ], 490, 300, 300, 58, 16);
     },
-    update: function () {
+    update: function (dt) {
       var m = OW.Input.menu();
+      this.msgT = Math.max(0, (this.msgT || 0) - (dt || 0));
       if (m.back) { OW.sfx('ui_back'); OW.App.go('title'); return; }
       this.list.update(m);
     },
@@ -86,10 +111,17 @@
       OW.Art.drawMenuBackground(ctx, t);
       OW.Art.drawLogo(ctx, 640, 150, 0.85, t);
       this.list.draw(ctx, t);
+      if (!twoPlayersOK()) {
+        var r2 = this.list.rects[1], k2 = ui(1.4);
+        U.text(ctx, 'requiere mandos', r2.x + r2.w + 14, r2.y + r2.h / 2 - 2, { size: 14 * k2, align: 'left', color: '#cfc6ef', stroke: 'rgba(10,5,25,0.7)', strokeWidth: 4 });
+        U.text(ctx, 'o teclado', r2.x + r2.w + 14, r2.y + r2.h / 2 + 16 * k2 - 2, { size: 14 * k2, align: 'left', color: '#cfc6ef', stroke: 'rgba(10,5,25,0.7)', strokeWidth: 4 });
+      }
+
       var tot = OW.Save.totalStars();
       OW.Art.drawIcon(ctx, 'star', 1150, 690, 22);
       U.text(ctx, tot + '/15', 1200, 697, { size: 18, color: '#ffd23f', stroke: 'rgba(0,0,0,0.6)', strokeWidth: 4 });
-      footer(ctx, 'Flechas/WASD + Enter · Ratón · Mando');
+      if (this.msgT > 0) U.text(ctx, this.msg, 640, 712 - 12 * ui(1.5), { size: 16 * ui(1.5), color: '#ff9b9b', stroke: 'rgba(10,5,25,0.8)', strokeWidth: 5 });
+      else footer(ctx, 'Flechas/WASD + Enter · Ratón · Mando', 'Toca una opción');
     }
   };
 
@@ -98,8 +130,19 @@
     return function () {
       var v = Math.round(OW.Save.data[key] * 10), bar = '';
       for (var i = 0; i < 10; i++) bar += i < v ? '■' : '□';
-      return name + '  ' + bar;
+      return touchUI() ? '◀  ' + name + '  ' + bar + '  ▶' : name + '  ' + bar;
     };
+  }
+  /* d = ±1; wrap: con Enter, al pasar de 10 vuelve a 0 (como siempre con teclado) */
+  function changeVolume(key, d, wrap) {
+    var v = OW.Save.data[key] + d * 0.1;
+    if (wrap && v > 1.001) v = 0;
+    OW.Save.data[key] = Math.round(U.clamp(v, 0, 1) * 10) / 10;
+    OW.Save.applyVolume(); OW.Save.save(); OW.sfx('ui_move');
+  }
+  function changeQuality(d) {
+    if (OW.Quality) OW.Quality.cycle(d);
+    OW.sfx('ui_move');
   }
   function changeDifficulty(d) {
     var n = OW.DIFFICULTIES.length, s = OW.Save.data;
@@ -108,13 +151,15 @@
   }
   S.options = {
     enter: function () {
+      // filas ajustables: ← → (o tocar la mitad izquierda/derecha del botón) con adjust(±1, conEnter)
       this.list = new ButtonList([
-        { label: volLabel('MÚSICA', 'music'), key: 'music', action: function () {} },
-        { label: volLabel('EFECTOS', 'sfx'), key: 'sfx', action: function () {} },
-        { label: function () { return '◀  ' + OW.difficulty().name.toUpperCase() + '  ▶'; }, diff: true, action: function () {} },
+        { label: volLabel('MÚSICA', 'music'), adjust: function (d, wrap) { changeVolume('music', d, wrap); }, action: function () {} },
+        { label: volLabel('EFECTOS', 'sfx'), adjust: function (d, wrap) { changeVolume('sfx', d, wrap); }, action: function () {} },
+        { label: function () { return '◀  ' + OW.difficulty().name.toUpperCase() + '  ▶'; }, adjust: changeDifficulty, action: function () {} },
+        { label: function () { return '◀  CALIDAD: ' + (OW.Quality ? OW.Quality.label() : 'ALTA') + '  ▶'; }, adjust: changeQuality, action: function () {} },
         { label: 'BORRAR PROGRESO', action: function () { S.options.confirmReset(); } },
         { label: 'VOLVER', action: function () { OW.App.go('menu'); } }
-      ], 400, 200, 480, 58, 16);
+      ], 400, 178, 480, 52, 12);
       this.resetArmed = 0;
     },
     confirmReset: function () {
@@ -128,20 +173,18 @@
       this.resetArmed = Math.max(0, this.resetArmed - dt); this.msgT = Math.max(0, (this.msgT || 0) - dt);
       if (m.back) { OW.sfx('ui_back'); OW.App.go('menu'); return; }
       var it = this.list.items[this.list.focus];
-      if (it.diff && (m.left || m.right || m.confirm)) {
-        changeDifficulty(m.left ? -1 : 1);
+      if (it.adjust && (m.left || m.right || m.confirm)) {
+        it.adjust(m.left ? -1 : 1, !!m.confirm && !m.left && !m.right);
         m.confirm = false;
       }
-      var I = OW.Input, dr = this.list.rects[2];
-      if (I.mouse.clicked && I.mouse.x >= dr.x && I.mouse.x <= dr.x + dr.w && I.mouse.y >= dr.y && I.mouse.y <= dr.y + dr.h) {
-        this.list.focus = 2; changeDifficulty(I.mouse.x < dr.x + dr.w / 2 ? -1 : 1); return;
-      }
-      if (it.key && (m.left || m.right || m.confirm)) {
-        var d = m.left ? -0.1 : 0.1, v = OW.Save.data[it.key] + d;
-        if (m.confirm && v > 1.001) v = 0;
-        OW.Save.data[it.key] = Math.round(U.clamp(v, 0, 1) * 10) / 10;
-        OW.Save.applyVolume(); OW.Save.save(); OW.sfx('ui_move');
-        m.confirm = false;
+      // clic/toque en una fila ajustable: mitad izquierda baja, mitad derecha sube
+      var I = OW.Input;
+      if (I.mouse.clicked && clickReady()) {
+        for (var i = 0; i < this.list.items.length; i++) {
+          var r = this.list.rects[i], li = this.list.items[i];
+          if (!li.adjust || I.mouse.x < r.x || I.mouse.x > r.x + r.w || I.mouse.y < r.y || I.mouse.y > r.y + r.h) continue;
+          this.list.focus = i; li.adjust(I.mouse.x < r.x + r.w / 2 ? -1 : 1, false); return;
+        }
       }
       this.list.update(m);
     },
@@ -150,28 +193,91 @@
       OW.Art.drawPanel(ctx, 340, 120, 600, 520, { title: 'OPCIONES', alpha: 0.92 });
       this.list.draw(ctx, t);
       // detalle de la dificultad
-      var D = OW.difficulty(), di = OW.DIFFICULTIES.indexOf(D);
-      U.text(ctx, 'DIFICULTAD', 628, 584, { size: 14, align: 'right', color: '#cfc6ef' });
+      var D = OW.difficulty(), di = OW.DIFFICULTIES.indexOf(D), k = ui(1.35);
+      U.text(ctx, 'DIFICULTAD', 628, 580, { size: 14, align: 'right', color: '#cfc6ef' });
       for (var p = 0; p < OW.DIFFICULTIES.length; p++) {
         ctx.fillStyle = p <= di ? D.color : 'rgba(255,255,255,0.25)';
-        U.roundRect(ctx, 642 + p * 20, 572, 15, 15, 4); ctx.fill();
+        U.roundRect(ctx, 642 + p * 20, 568, 15, 15, 4); ctx.fill();
       }
-      U.text(ctx, D.desc, 640, 612, { size: 15, color: D.color, weight: 'normal' });
-      if (this.msgT > 0) U.text(ctx, this.msg, 640, 632, { size: 16, color: '#ff7b7b' });
-      footer(ctx, '← → ajustar volumen y dificultad · Esc volver');
+      ctx.font = 'normal ' + Math.round(15 * k) + 'px ' + C.FONT;
+      var ds = Math.min(15 * k, 15 * k * 580 / Math.max(1, ctx.measureText(D.desc).width)); // que quepa en el panel
+      U.text(ctx, D.desc, 640, 606, { size: ds, color: D.color, weight: 'normal' });
+      if (this.msgT > 0) U.text(ctx, this.msg, 640, 630, { size: 16 * k, color: '#ff7b7b' });
+      footer(ctx, '← → ajustar volumen, dificultad y calidad · Esc volver', 'Toca ◀ ▶ (los lados del botón) para ajustar');
     }
   };
 
   /* ---------- Controles ---------- */
+  // iconos de los botones táctiles (mismos trazos que js/core/touch.js, en una caja de 24×24)
+  var TOUCH_GLYPHS = {
+    pick: [[6, 13, 12, 7, 18, 13], [12, 7, 12, 18], [5, 20, 19, 20]],
+    act: [[8, 7, 3, 12, 8, 17], [16, 7, 21, 12, 16, 17], [13.5, 4, 10.5, 20]],
+    dash: [[5, 6, 11, 12, 5, 18], [12, 6, 18, 12, 12, 18]],
+    sw: [[4, 9, 17, 9, 13.5, 5.5], [20, 15, 7, 15, 10.5, 18.5]],
+    pause: [[9, 6, 9, 18], [15, 6, 15, 18]]
+  };
+  function touchButton(ctx, name, cx, cy, r, big) {
+    var gr = ctx.createRadialGradient(cx, cy - r * 0.3, r * 0.1, cx, cy, r);
+    gr.addColorStop(0, big ? 'rgba(150,110,240,0.95)' : 'rgba(110,80,200,0.9)'); gr.addColorStop(1, 'rgba(36,22,80,0.95)');
+    ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = big ? 3.5 : 2.5; ctx.stroke();
+    var paths = TOUCH_GLYPHS[name], k = r * 0.95 / 24;
+    ctx.save(); ctx.translate(cx - 12 * k, cy - 12 * k); ctx.scale(k, k);
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.6; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    for (var i = 0; i < paths.length; i++) {
+      var q = paths[i]; ctx.beginPath(); ctx.moveTo(q[0], q[1]);
+      for (var j = 2; j < q.length; j += 2) ctx.lineTo(q[j], q[j + 1]);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  function drawTouchControls(ctx, t) {
+    // izquierda: joystick
+    var jx = 300, jy = 268, R = 92, kx = Math.cos(t * 1.6) * 34, ky = Math.sin(t * 1.6) * 26;
+    var gb = ctx.createRadialGradient(jx, jy, 10, jx, jy, R);
+    gb.addColorStop(0, 'rgba(132,86,255,0.12)'); gb.addColorStop(1, 'rgba(30,18,62,0.7)');
+    ctx.fillStyle = gb; ctx.beginPath(); ctx.arc(jx, jy, R, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 2.5; ctx.stroke();
+    ctx.setLineDash([6, 8]); ctx.beginPath(); ctx.arc(jx, jy, R * 0.72, 0, Math.PI * 2); ctx.strokeStyle = 'rgba(255,255,255,0.25)'; ctx.stroke(); ctx.setLineDash([]);
+    var gk = ctx.createRadialGradient(jx + kx - 10, jy + ky - 12, 4, jx + kx, jy + ky, 42);
+    gk.addColorStop(0, '#ffffff'); gk.addColorStop(0.4, '#d9c9ff'); gk.addColorStop(1, '#8a5cff');
+    ctx.fillStyle = gk; ctx.beginPath(); ctx.arc(jx + kx, jy + ky, 42, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5; ctx.stroke();
+    U.text(ctx, 'MOVERSE', jx, 400, { size: 26, color: '#ffd23f' });
+    U.text(ctx, 'Apoya el pulgar en la mitad', jx, 432, { size: 21, color: '#fff', weight: 'normal' });
+    U.text(ctx, 'izquierda y deslízalo', jx, 460, { size: 21, color: '#fff', weight: 'normal' });
+    // derecha: botones
+    var rows = [
+      ['pick', 'COGER / DEJAR', 'toque: coge o suelta lo que tienes delante'],
+      ['act', 'ACCIÓN (mantener)', 'programar, testear, café, apagar fuegos'],
+      ['dash', 'DASH', 'toque: sprint corto, esquiva al manager'],
+      ['sw', 'DEV', 'cambia de dev (1 jugador)'],
+      ['pause', 'PAUSA ⏸', 'botón pequeño de arriba']
+    ];
+    for (var i = 0; i < rows.length; i++) {
+      var y = 150 + i * 66;
+      touchButton(ctx, rows[i][0], 560, y, i === 0 ? 29 : 25, i === 0);
+      U.text(ctx, rows[i][1], 606, y - 4, { size: 23, align: 'left', color: '#ffffff' });
+      U.text(ctx, rows[i][2], 606, y + 21, { size: 18, align: 'left', color: '#cfc6ef', weight: 'normal' });
+    }
+    ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(140, 490, 1000, 2);
+    var tips = [
+      'SPEC → ESCRITORIO (mantén) → SERVIDOR (compila solo) → TESTS (mantén) → PR → DEPLOY',
+      'Recoge el build a tiempo o arderá · los bugs se aplastan con ACCIÓN · sin café vas lento',
+      'Con mando: A coger · X acción · B dash · Y dev · Start pausa'
+    ];
+    for (var j = 0; j < tips.length; j++) U.text(ctx, tips[j], 640, 530 + j * 36, { size: j < 2 ? 20 : 18, color: j < 2 ? '#ffffff' : '#9fe8ff', weight: 'normal' });
+  }
   S.controls = {
     enter: function () {},
     update: function () {
       var m = OW.Input.menu();
-      if (m.back || m.confirm || OW.Input.mouse.clicked) { OW.sfx('ui_back'); OW.App.go('menu'); }
+      if (m.back || m.confirm || (OW.Input.mouse.clicked && clickReady())) { OW.sfx('ui_back'); OW.App.go('menu'); }
     },
     draw: function (ctx, t) {
       OW.Art.drawMenuBackground(ctx, t);
-      OW.Art.drawPanel(ctx, 90, 50, 1100, 620, { title: 'CONTROLES', alpha: 0.92 });
+      OW.Art.drawPanel(ctx, 90, 50, 1100, 620, { title: touchUI() ? 'CONTROLES TÁCTILES' : 'CONTROLES', alpha: 0.92 });
+      if (touchUI()) { drawTouchControls(ctx, t); footer(ctx, '', 'Toca para volver'); return; }
       var rows = [
         ['', 'JUGADOR 1', 'JUGADOR 2', 'MANDO'],
         ['Mover', 'W A S D', 'Flechas', 'Stick / cruceta'],
@@ -206,7 +312,7 @@
     update: function (dt) {
       this.t += dt;
       var m = OW.Input.menu();
-      if (m.back || m.confirm || OW.Input.mouse.clicked) { OW.sfx('ui_back'); OW.App.go('menu'); }
+      if (m.back || m.confirm || (OW.Input.mouse.clicked && clickReady())) { OW.sfx('ui_back'); OW.App.go('menu'); }
     },
     draw: function (ctx, t) {
       OW.Art.drawMenuBackground(ctx, t);
@@ -225,7 +331,7 @@
         ['Hecho por Ivan Picó · ivanpico.com', true]
       ];
       for (var i = 0; i < lines.length; i++) U.text(ctx, lines[i][0], 340, 180 + i * 38, { size: 20, align: 'left', color: lines[i][1] ? '#7cff9b' : '#e6e0ff', font: C.MONO, weight: 'normal' });
-      footer(ctx, 'Pulsa cualquier botón para volver');
+      footer(ctx, 'Pulsa cualquier botón para volver', 'Toca para volver');
     }
   };
 
@@ -271,22 +377,34 @@
       if (m.back) { OW.sfx('ui_back'); OW.App.go('menu'); return; }
       if (m.left || m.up) { this.sel = (this.sel + n - 1) % n; OW.sfx('ui_move'); }
       if (m.right || m.down) { this.sel = (this.sel + 1) % n; OW.sfx('ui_move'); }
-      var hit = -1;
-      for (var i = 0; i < NODES.length; i++) if (U.dist(I.mouse.x, I.mouse.y, NODES[i].x, NODES[i].y) < 40) hit = i;
+      var hit = -1, tch = touchUI(), prev = this.sel, ok = clickReady();
+      // en táctil el área del nodo es más generosa (el dedo tapa lo que toca)
+      for (var i = 0; i < NODES.length; i++) if (U.dist(I.mouse.x, I.mouse.y, NODES[i].x, NODES[i].y) < (tch ? 64 : 40)) hit = i;
       if (I.mouse.moved && hit >= 0 && hit !== this.sel) { this.sel = hit; OW.sfx('ui_move'); }
-      if (m.confirm || (I.mouse.clicked && hit >= 0)) {
+      var clicked = I.mouse.clicked && ok;
+      if (tch && clicked) {
+        // táctil: el primer toque elige el commit (y muestra su detalle); el segundo, o tocar el panel, juega
+        var onPanel = I.mouse.x >= 150 && I.mouse.x <= 1130 && I.mouse.y >= 516 && I.mouse.y <= 682;
+        var onMode = I.mouse.x >= 860 && I.mouse.y >= 24 && I.mouse.y <= 74 && twoPlayersOK();
+        if (onMode) { OW.App.players = OW.App.players === 1 ? 2 : 1; OW.sfx('ui_move'); clicked = false; }
+        else if (hit >= 0 && hit !== prev) clicked = false;
+        else if (hit < 0 && !onPanel) clicked = false;
+        else hit = this.sel;
+      }
+      if (m.confirm || (clicked && hit >= 0)) {
         if (!OW.Save.unlocked(this.sel)) { OW.sfx('wrong'); this.denyT = 0.5; return; }
         OW.sfx('ui_select');
         OW.App.startLevel(this.sel, OW.App.players);
       }
-      if (I.wasPressed('Tab')) { OW.App.players = OW.App.players === 1 ? 2 : 1; OW.sfx('ui_move'); }
+      if (I.wasPressed('Tab') && (OW.App.players === 2 || twoPlayersOK())) { OW.App.players = OW.App.players === 1 ? 2 : 1; OW.sfx('ui_move'); }
       this.denyT = Math.max(0, (this.denyT || 0) - dt);
     },
     draw: function (ctx, t) {
       OW.Art.drawMenuBackground(ctx, t);
       OW.Art.drawPanel(ctx, 30, 16, 1220, 488, { color: '#16102e', alpha: 0.82, noShadow: true });
       U.text(ctx, '$ git log --graph --all', 60, 56, { size: 22, align: 'left', color: '#7cff9b', font: C.MONO, weight: 'normal' });
-      U.text(ctx, 'Modo: ' + (OW.App.players === 1 ? '1 JUGADOR' : '2 JUGADORES') + '  (Tab cambia)', 1220, 56, { size: 16, align: 'right', color: '#ffd23f' });
+      var modeHint = touchUI() ? (twoPlayersOK() ? '  (toca para cambiar)' : '') : '  (Tab cambia)';
+      U.text(ctx, 'Modo: ' + (OW.App.players === 1 ? '1 JUGADOR' : '2 JUGADORES') + modeHint, 1220, 56, { size: 16 * ui(1.3), align: 'right', color: '#ffd23f' });
 
       // main
       ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 6; ctx.lineCap = 'round';
@@ -342,12 +460,17 @@
           OW.Art.drawIcon(ctx, 'star', 940 + k * 62 + shakeX, 615, 16);
           U.text(ctx, thr[k] + '€', 970 + k * 62 + shakeX, 621, { size: 13, align: 'center', color: '#cfc6ef' });
         }
-        U.text(ctx, 'ENTER: jugar', 1100 + shakeX, 664, { size: 16, align: 'right', color: '#ff7b7b' });
+        if (touchUI()) {
+          var pulse2 = 0.75 + 0.25 * Math.sin(t * 5);
+          ctx.save(); ctx.globalAlpha = pulse2;
+          U.text(ctx, '▶ TOCA AQUÍ PARA JUGAR', 1100 + shakeX, 666, { size: 19 * ui(1.25), align: 'right', color: '#ffd23f', stroke: '#2b1b4a', strokeWidth: 4 });
+          ctx.restore();
+        } else U.text(ctx, 'ENTER: jugar', 1100 + shakeX, 664, { size: 16, align: 'right', color: '#ff7b7b' });
         U.text(ctx, 'Dificultad: ' + OW.difficulty().name, 180 + shakeX, 668, { size: 14, align: 'left', color: OW.difficulty().color, weight: 'normal' });
       } else {
         U.text(ctx, 'Bloqueado: consigue al menos 1 estrella en el nivel anterior', 1100 + shakeX, 664, { size: 15, align: 'right', color: '#ff7b7b' });
       }
-      footer(ctx, '← → elegir commit · Enter jugar · Tab 1P/2P · Esc volver');
+      footer(ctx, '← → elegir commit · Enter jugar · Tab 1P/2P · Esc volver', 'Toca un commit para verlo · tócalo otra vez para jugar', 1.15);
     }
   };
 
@@ -385,7 +508,7 @@
         U.text(ctx, 'Nivel ' + g.level.id, 0, -20, { size: 30, color: '#fff', stroke: '#2b1b4a', strokeWidth: 6 });
         U.text(ctx, g.level.name, 0, 40, { size: 56, color: '#ffd23f', stroke: '#2b1b4a', strokeWidth: 9 });
         U.text(ctx, g.level.desc, 0, 90, { size: 22, color: '#fff', stroke: '#2b1b4a', strokeWidth: 5 });
-        U.text(ctx, g.solo ? 'Modo 1 jugador · Tab cambia de dev' : 'Modo cooperativo · 2 jugadores', 0, 130, { size: 18, color: '#9fe8ff', stroke: '#2b1b4a', strokeWidth: 4 });
+        U.text(ctx, g.solo ? (touchUI() ? 'Modo 1 jugador · el botón Dev cambia de dev' : 'Modo 1 jugador · Tab cambia de dev') : 'Modo cooperativo · 2 jugadores', 0, 130, { size: 18, color: '#9fe8ff', stroke: '#2b1b4a', strokeWidth: 4 });
         ctx.restore();
       } else {
         var lt = ((this.t - 1.4) % 0.75) / 0.75;

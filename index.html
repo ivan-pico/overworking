@@ -55,6 +55,7 @@
 
   <link rel="stylesheet" href="css/style.css">
   <link rel="stylesheet" href="css/devpanel.css">
+  <link rel="stylesheet" href="css/touch.css">
 
   <!-- Datos estructurados (schema.org) -->
   <script type="application/ld+json">
@@ -121,17 +122,17 @@
         "keywords": "juego de programadores, co-op local, juego de navegador, HTML5, bugs, deploy, pull request, café",
         "playMode": ["https://schema.org/CoOp", "https://schema.org/SinglePlayer", "https://schema.org/MultiPlayer"],
         "numberOfPlayers": { "@type": "QuantitativeValue", "minValue": 1, "maxValue": 2 },
-        "gamePlatform": ["Navegador web", "PC", "Mac", "Linux"],
+        "gamePlatform": ["Navegador web", "PC", "Mac", "Linux", "Android", "iOS"],
         "applicationCategory": "GameApplication",
         "applicationSubCategory": "Juego cooperativo local",
         "operatingSystem": "Windows, macOS, Linux, ChromeOS (cualquier navegador moderno)",
-        "browserRequirements": "Requiere JavaScript y HTML5 Canvas. Teclado o mando compatible con la Gamepad API.",
+        "browserRequirements": "Requiere JavaScript y HTML5 Canvas. Teclado, mando compatible con la Gamepad API o pantalla táctil (móvil en horizontal).",
         "softwareVersion": "1.0",
         "datePublished": "2026-11-26T12:00:00+01:00",
         "isAccessibleForFree": true,
         "isFamilyFriendly": true,
         "accessMode": ["visual", "auditory"],
-        "accessibilityControl": ["fullKeyboardControl", "fullMouseControl"],
+        "accessibilityControl": ["fullKeyboardControl", "fullMouseControl", "fullTouchControl"],
         "license": "https://www.gnu.org/licenses/gpl-3.0.html",
         "author": { "@id": "https://gohan.cat/#ivan-pico" },
         "creator": { "@id": "https://gohan.cat/#ivan-pico" },
@@ -187,7 +188,9 @@
   <script defer src="js/core/fallbacks.js"></script>
   <script defer src="js/core/tuning.js"></script>
   <script defer src="js/core/config.js"></script>
+  <script defer src="js/core/quality.js"></script>
   <script defer src="js/core/input.js"></script>
+  <script defer src="js/core/touch.js"></script>
   <script defer src="js/core/levels.js"></script>
   <script defer src="js/core/entities.js"></script>
   <script defer src="js/core/game.js"></script>
@@ -195,6 +198,8 @@
   <script defer src="js/core/menus.js"></script>
   <script defer src="js/core/devpanel.js"></script>
   <script defer src="js/core/main.js"></script>
+  <!-- MÓVIL: aviso de girar, pantalla completa (los controles táctiles están en touch.js) -->
+  <script defer src="js/core/mobile.js"></script>
   <!-- PÁGINA: pausa al hacer scroll fuera del juego -->
   <script defer src="js/page.js"></script>
 </head>
@@ -223,7 +228,7 @@
         <ul class="facts" aria-label="Datos rápidos">
           <li>Gratis</li>
           <li>1–2 jugadores (co-op local)</li>
-          <li>Teclado, ratón o mando</li>
+          <li>Teclado, ratón, mando o táctil</li>
           <li>Sin instalar: se juega en el navegador</li>
           <li>5 niveles · 4 dificultades</li>
           <li>En español</li>
@@ -378,7 +383,10 @@
         <h3>¿Es gratis?</h3>
         <p>Sí. OVERWORKING es gratuito y de código abierto (licencia GPL-3.0).</p>
         <h3>¿Hay que instalar algo?</h3>
-        <p>No. Funciona en cualquier navegador moderno (Chrome, Firefox, Edge, Safari) en ordenador.</p>
+        <p>No. Funciona en cualquier navegador moderno (Chrome, Firefox, Edge, Safari), en ordenador o en el móvil.</p>
+        <h3>¿Se puede jugar en el móvil?</h3>
+        <p>Sí, en horizontal: un joystick a la izquierda para moverte y botones a la derecha para coger, actuar, hacer dash
+          y cambiar de dev. Puedes jugar a pantalla completa (en iPhone, añadiéndolo a la pantalla de inicio).</p>
         <h3>¿Se puede jugar online?</h3>
         <p>El multijugador es <strong>local</strong>: dos personas en el mismo ordenador, compartiendo teclado o con mandos.</p>
         <h3>¿Puedo jugar solo?</h3>

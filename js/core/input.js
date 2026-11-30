@@ -14,6 +14,11 @@
   var pads = [], prevPads = [];
   var anyPressed = false;
   var mouse = { x: 0, y: 0, moved: false, clicked: false };
+  /* Mando táctil (js/core/touch.js): eje analógico + botones; pick/dash/actPressed/sw/pause son pulsaciones de un paso. */
+  var touch = { mx: 0, my: 0, act: false, actPressed: false, pick: false, dash: false, sw: false, pause: false };
+  var lastTouchT = -1e9; // para ignorar el mousemove/mousedown emulados que el navegador lanza tras un toque
+  function touched() { lastTouchT = Date.now(); }
+  function recentTouch() { return Date.now() - lastTouchT < 800; }
 
   function setKey(code, isDown) {
     if (isDown) {
@@ -28,9 +33,12 @@
   var Input = (OW.Input = {
     SCHEMES: SCHEMES,
     mouse: mouse,
+    touch: touch,
     setKey: setKey,
+    /* Pulsación de un botón táctil ('pick', 'dash', 'actPressed', 'sw', 'pause'): vale hasta el final del paso. */
+    touchPress: function (k) { touch[k] = true; anyPressed = true; if (Input.onAnyKey) Input.onAnyKey(); },
     /* Suelta todas las teclas (p. ej. al abrir el panel de ajustes, para que nadie siga andando). */
-    releaseAll: function () { down = {}; pressed = {}; },
+    releaseAll: function () { down = {}; pressed = {}; touch.mx = touch.my = 0; touch.act = false; },
     attach: function (canvas) {
       window.addEventListener('keydown', function (e) {
         // Con el panel de ajustes (F9) abierto, las teclas son de sus campos, no del juego.
@@ -49,12 +57,26 @@
         mouse.x = (e.clientX - r.left) / r.width * OW.C.W;
         mouse.y = (e.clientY - r.top) / r.height * OW.C.H;
       }
-      canvas.addEventListener('mousemove', function (e) { toLogical(e); mouse.moved = true; });
+      // cualquier toque (también en el mando táctil o fuera del lienzo) marca el tiempo, y al soltar otra vez:
+      // los eventos de ratón emulados llegan justo después del touchend
+      window.addEventListener('touchstart', touched, { capture: true, passive: true });
+      window.addEventListener('touchend', touched, { capture: true, passive: true });
+      canvas.addEventListener('mousemove', function (e) {
+        if (recentTouch()) return; // ratón emulado tras un toque: no debe mover el foco ni el hover de los menús
+        toLogical(e); mouse.moved = true;
+      });
       canvas.addEventListener('mousedown', function (e) {
+        if (recentTouch()) return; // ya contado en touchstart
         toLogical(e); mouse.clicked = true; anyPressed = true;
         if (Input.onAnyKey) Input.onAnyKey();
       });
-      canvas.addEventListener('touchstart', function () { anyPressed = true; if (Input.onAnyKey) Input.onAnyKey(); }, { passive: true });
+      // un toque en el lienzo es un clic inmediato en su posición (menús, pausa, resultados)
+      canvas.addEventListener('touchstart', function (e) {
+        var t = e.changedTouches && e.changedTouches[0];
+        touched();
+        if (t) { toLogical(t); mouse.clicked = true; mouse.moved = true; }
+        anyPressed = true; if (Input.onAnyKey) Input.onAnyKey();
+      }, { passive: true });
     },
     /* Llamar al inicio de cada paso de simulación. */
     poll: function () {
@@ -81,7 +103,10 @@
       }
     },
     /* Llamar al final de cada paso de simulación. */
-    endStep: function () { pressed = {}; anyPressed = false; mouse.clicked = false; mouse.moved = false; },
+    endStep: function () {
+      pressed = {}; anyPressed = false; mouse.clicked = false; mouse.moved = false;
+      touch.pick = touch.dash = touch.actPressed = touch.sw = touch.pause = false;
+    },
     isDown: function (code) { return !!down[code]; },
     wasPressed: function (code) { return !!pressed[code]; },
     anyPressed: function () { return anyPressed; },
@@ -113,17 +138,24 @@
         if (p.pressed.x) c.actPressed = true;
         if (p.pressed.b) c.dash = true;
       }
+      if (schemeIdx.indexOf(0) >= 0) { // el mando táctil maneja al jugador 1 / dev seleccionado
+        c.mx += touch.mx; c.my += touch.my;
+        if (touch.pick) c.pick = true;
+        if (touch.act) c.act = true;
+        if (touch.actPressed) c.actPressed = true;
+        if (touch.dash) c.dash = true;
+      }
       var len = Math.sqrt(c.mx * c.mx + c.my * c.my);
       if (len > 1) { c.mx /= len; c.my /= len; }
       return c;
     },
     switchPressed: function () {
-      if (pressed.Tab) return true;
+      if (pressed.Tab || touch.sw) return true;
       for (var i = 0; i < pads.length; i++) if (pads[i].pressed.y) return true;
       return false;
     },
     pausePressed: function () {
-      if (pressed.Escape || pressed.KeyP) return true;
+      if (pressed.Escape || pressed.KeyP || touch.pause) return true;
       for (var i = 0; i < pads.length; i++) if (pads[i].pressed.start) return true;
       return false;
     },

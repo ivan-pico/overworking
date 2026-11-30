@@ -96,6 +96,14 @@
       N('duration', 'Duración', 's', 'Duración total de un apagón (incluye 1 s de vuelta de la luz).', 2, 120),
       R('every', 'Siguiente apagón tras', 's', 'Segundos (aleatorio entre mín y máx) entre el fin de un apagón y el siguiente.', 0, 3600),
       N('darkness', 'Oscuridad', '0–1', 'Oscuridad durante el apagón (1 = negro total).', 0, 1)
+    ] },
+    { key: 'touch', tab: 'player', title: 'Controles táctiles (móvil)', fields: [
+      N('buttonSize', 'Tamaño de botones', 'px CSS', 'Diámetro del botón grande (Coger/Dejar) en una pantalla de 390 px de alto; los demás son proporcionales y todo escala con la pantalla.', 40, 160),
+      N('stickRadius', 'Radio del joystick', 'px CSS', 'Recorrido del pulgar desde el centro hasta velocidad máxima (también escala con la pantalla).', 20, 160),
+      N('deadZone', 'Zona muerta', '0–1', 'Fracción del radio del joystick que no mueve al dev (evita derivas).', 0, 0.8),
+      N('opacity', 'Opacidad', '0–1', 'Opacidad general del mando dibujado en pantalla.', 0.1, 1),
+      N('vibrate', 'Vibración', '', 'Vibra al coger/dejar, entregar, fuego, reunión con el manager o pedido caducado (si el móvil lo permite).', 0, 0, { type: 'bool' }),
+      N('aimAssist', 'Ayuda a apuntar', '', 'En modo táctil la estación objetivo se elige con un cono más amplio y se resalta más.', 0, 0, { type: 'bool' })
     ] }
   ];
 

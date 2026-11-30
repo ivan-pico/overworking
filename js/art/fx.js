@@ -21,8 +21,13 @@ window.OW = window.OW || {};
   }
   FX._init = init;
 
+  /* Calidad (js/core/quality.js): límite de partículas vivas (ALTA 1500 = el pool entero) y multiplicador
+   * de cuántas nacen por efecto. Al llegar al límite se recicla la más antigua, como cuando se agota el pool. */
+  var DEF_COUNT = { sparks: 14, smoke: 6, confetti: 50, glyphs: 3, steam: 3, coins: 10, foam: 10, zzz: 1, dust: 5 };
+  function cap() { var Q = OW.Quality; return Q && Q.fxCap ? Math.min(MAX, Q.fxCap) : MAX; }
   function get() {
     if (!inited) init();
+    if (active.length >= cap()) { var old = active.shift(); if (!old) return null; old.on = true; active.push(old); return old; }
     var p = pool.pop();
     if (!p) { p = active.shift(); if (!p) return null; }
     p.on = true; active.push(p);
@@ -48,6 +53,11 @@ window.OW = window.OW || {};
 
   FX.spawn = function (type, x, y, opts) {
     var o = opts || {}; x = A.num(x, 0); y = A.num(y, 0);
+    var mul = OW.Quality && OW.Quality.fxMul < 1 ? OW.Quality.fxMul : 1;
+    if (mul < 1 && DEF_COUNT[type]) {
+      var cc = {}; for (var kk in o) if (Object.prototype.hasOwnProperty.call(o, kk)) cc[kk] = o[kk];
+      cc.count = Math.max(1, Math.round(A.num(o.count, DEF_COUNT[type]) * mul)); o = cc;
+    }
     var n, i, p, a, s, base = baseAngle(o), spread = A.num(o.spread, PI * 2);
     var sp = A.num(o.speed, 1), lf = A.num(o.life, 1), sz = A.num(o.size, 1);
     switch (type) {

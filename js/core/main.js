@@ -10,10 +10,11 @@
   var App = (OW.App = {
     screen: null, name: '', players: 1, game: null, t: 0, renderT: 0,
     frozen: false, // true mientras está abierto el panel de ajustes: la simulación se detiene
+    screenAt: 0, // App.t al entrar en la pantalla actual (los menús ignoran clics/toques justo al entrar)
     go: function (name, params) {
       var s = OW.Screens[name];
       if (!s) throw new Error('Pantalla desconocida: ' + name);
-      this.name = name; this.screen = s;
+      this.name = name; this.screen = s; this.screenAt = this.t;
       if (s.enter) s.enter(params || {});
     },
     startLevel: function (li, players, skipIntro) {
@@ -40,13 +41,38 @@
     }
   });
 
-  /* Letterbox: el lienzo lógico es 1280×720 y se escala por CSS manteniendo aspecto. */
-  function resize() {
-    var w = window.innerWidth, h = window.innerHeight, s = Math.min(w / C.W, h / C.H);
-    canvas.style.width = Math.floor(C.W * s) + 'px';
-    canvas.style.height = Math.floor(C.H * s) + 'px';
+  /* Letterbox: el lienzo lógico es 1280×720 y se escala por CSS manteniendo aspecto (respetando las zonas
+   * seguras del notch en móvil). La resolución interna la decide OW.Quality (en PC es siempre 1280×720);
+   * el dibujo se hace siempre en coordenadas lógicas 1280×720 gracias a App.sx/App.sy. */
+  var wrap = canvas.parentNode;
+  App.sx = 1; App.sy = 1;
+  function safeInsets() {
+    var o = { l: 0, r: 0, t: 0, b: 0 };
+    try {
+      var cs = window.getComputedStyle(wrap);
+      o.l = parseFloat(cs.paddingLeft) || 0; o.r = parseFloat(cs.paddingRight) || 0;
+      o.t = parseFloat(cs.paddingTop) || 0; o.b = parseFloat(cs.paddingBottom) || 0;
+    } catch (e) { /* nada */ }
+    return o;
   }
+  function resize() {
+    var ins = safeInsets();
+    var w = Math.max(1, window.innerWidth - ins.l - ins.r), h = Math.max(1, window.innerHeight - ins.t - ins.b);
+    var s = Math.min(w / C.W, h / C.H), cw = Math.floor(C.W * s), ch = Math.floor(C.H * s);
+    canvas.style.width = cw + 'px';
+    canvas.style.height = ch + 'px';
+    // legibilidad: si el lienzo se ve a menos del 80 % de su tamaño, textos y HUD crecen (máx. ×1.6)
+    var vs = ch / C.H;
+    OW.uiScale = vs >= 0.8 ? 1 : Math.min(1.6, Math.round(0.8 / vs * 20) / 20);
+    var rs = OW.Quality ? OW.Quality.resScale(cw, ch) : 1;
+    var bw = Math.max(1, Math.round(C.W * rs)), bh = Math.max(1, Math.round(C.H * rs));
+    if (canvas.width !== bw || canvas.height !== bh) { canvas.width = bw; canvas.height = bh; }
+    App.sx = canvas.width / C.W; App.sy = canvas.height / C.H;
+  }
+  OW.resize = resize;
+  if (OW.Quality) { OW.Quality.load(); OW.Quality.onChange = function () { resize(); }; }
   window.addEventListener('resize', resize);
+  window.addEventListener('orientationchange', function () { setTimeout(resize, 120); });
   resize();
 
   OW.Input.attach(canvas);
@@ -62,7 +88,7 @@
 
   var errShown = {};
   function render() {
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.setTransform(App.sx, 0, 0, App.sy, 0, 0);
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
     ctx.imageSmoothingEnabled = true;
     try {
@@ -88,6 +114,7 @@
   var acc = 0, last = null;
   function frame(ts) {
     if (last == null) last = ts;
+    var w0 = performance.now(), dtMs = ts - last;
     var dt = Math.min(0.1, Math.max(0, (ts - last) / 1000));
     last = ts;
     acc = App.frozen ? 0 : acc + dt;
@@ -96,6 +123,7 @@
     if (n >= 6) acc = 0;
     App.renderT += dt;
     render();
+    if (OW.Quality) OW.Quality.sample(dtMs, performance.now() - w0, App.frozen ? 'frozen' : App.name);
     requestAnimationFrame(frame);
   }
 
