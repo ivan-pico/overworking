@@ -84,8 +84,9 @@
   rot.setAttribute('role', 'dialog');
   rot.setAttribute('aria-label', 'Gira el móvil para jugar en horizontal');
   rot.innerHTML = '<div class="owm-rot-icon">' + PHONE_SVG + '<span class="owm-rot-arrow" aria-hidden="true">↺</span></div>' +
-    '<p class="owm-rot-title">Gira el móvil</p>' +
-    '<p class="owm-rot-sub">OVERWORKING se juega en horizontal</p>' +
+    '<p class="owm-rot-title"><span class="owm-t">Gira el móvil</span><span class="owm-d">Ensancha la ventana</span></p>' +
+    '<p class="owm-rot-sub"><span class="owm-t">OVERWORKING se juega en horizontal</span>' +
+    '<span class="owm-d">OVERWORKING necesita una ventana más ancha que alta para jugar</span></p>' +
     '<button type="button" class="owm-rot-fs">' + FS_SVG + '<span>Pantalla completa</span></button>' +
     '<a class="owm-rot-read" href="#acerca">o baja para leer cómo se juega ↓</a>';
   wrap.appendChild(rot);

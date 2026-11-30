@@ -62,7 +62,7 @@
   border: 2px solid var(--owt-line);
   box-shadow: 0 0 14px var(--owt-glow), inset 0 0 12px rgba(178, 132, 255, 0.3);
   color: #fff;
-  opacity: var(--owt-op);
+  opacity: calc(var(--owt-op) * 0.72); /* discretos en reposo: dejan ver el mapa */
   font-weight: 800; letter-spacing: 0.02em; text-transform: uppercase; line-height: 1;
   text-shadow: 0 1px 2px rgba(20, 10, 40, 0.9);
   transition: transform 0.07s ease-out, opacity 0.1s, background-color 0.1s, box-shadow 0.1s;
@@ -71,6 +71,7 @@
 .owt-ico { width: 42%; height: 42%; filter: drop-shadow(0 1px 1.5px rgba(20, 10, 40, 0.8)); }
 .owt-lbl { font-size: 1em; white-space: nowrap; }
 .owt-lbl.long { font-size: 0.8em; letter-spacing: 0; }
+.owt-dash, .owt-act { opacity: calc(var(--owt-op) * 0.58); }
 .owt-btn.on {
   transform: scale(0.9);
   opacity: calc(var(--owt-op) + 0.3);

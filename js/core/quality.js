@@ -23,14 +23,15 @@
   var WINDOW_S = 2;          // duración de cada ventana de medida (s)
   var WARMUP_S = 1.5;        // tras cambiar de pantalla o de nivel, se ignora este tiempo (cachés, GC)
   var SLOW_FRAME_MS = 22;    // intervalo medio > 22 ms (< ~45 fps) → lento...
-  var CAP30_MS = [31.5, 35];  // ...salvo que parezca un límite de 30 Hz del sistema (ahorro de batería en iOS/Android):
-  var CAP30_JITTER_MS = 2;    //    intervalos casi constantes de ~33 ms con poco trabajo de CPU (bajar calidad no ayudaría)
+  var CAP30_MS = [30.5, 36.5]; // ...salvo que parezca un límite de 30 Hz del sistema (ahorro de batería en iOS/Android):
+  var CAP30_JITTER_MS = 4.5;  //    intervalos casi constantes (tolera ±3 ms de jitter; desviación típica) de ~33 ms con poco trabajo de CPU (bajar calidad no ayudaría)
   var CAP30_WORK_MS = 8;
   var VERY_SLOW_WORK_MS = 16; // el trabajo de CPU por sí solo no cabe en 60 Hz → lento
   // Nota: en Chrome/Safari el lienzo se rasteriza en la GPU fuera de JS, así que el "trabajo" medido es sobre todo
   // JS; cuando la GPU es el cuello de botella solo se nota en el intervalo entre fotogramas.
   var SLOW_WINDOWS = 2;      // ventanas lentas seguidas para bajar un nivel
-  var MAX_DT_MS = 120;       // fotogramas más largos (pestaña oculta, pausas) no cuentan
+  var PAUSE_DT_MS = 1000;    // intervalos más largos (pestaña oculta, pausas del sistema) no cuentan
+  var MAX_DT_MS = 400;       // los fotogramas lentos (120 ms..1 s) sí cuentan, acotados a este valor
 
   var LEVELS = [
     { name: 'BAJA', res: 0.75, lightScale: 0.125, lightGlow: false, fxCap: 220, fxMul: 0.4, decor: 0 },
@@ -105,7 +106,8 @@
     sample: function (dtMs, workMs, screenName) {
       if (this.mode !== 'auto' || this.autoLevel <= 0) return;
       if (screenName !== meter.screen) { meter.screen = screenName; resetMeter(); }
-      if (!(dtMs > 0) || dtMs > MAX_DT_MS || document.hidden) return;
+      if (!(dtMs > 0) || dtMs > PAUSE_DT_MS || document.hidden) return;
+      if (dtMs > MAX_DT_MS) dtMs = MAX_DT_MS;
       meter.warm += dtMs / 1000;
       if (meter.warm < WARMUP_S) return;
       meter.n++; meter.dt += dtMs; meter.dt2 += dtMs * dtMs; meter.work += workMs; meter.time += dtMs / 1000;
